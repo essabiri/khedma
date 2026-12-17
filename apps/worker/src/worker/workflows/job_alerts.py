@@ -533,8 +533,10 @@ def _gmail_settings() -> dict[str, str] | None:
     password = (os.environ.get("GMAIL_APP_PASSWORD") or "").strip()
     if not password:
         return None
-    sender = (os.environ.get("ALERT_EMAIL_FROM") or "achraf.essabiri.ae@gmail.com").strip()
-    recipient = (os.environ.get("ALERT_EMAIL_TO") or sender).strip()
+    # The app password lives on achraf.essabiri@gmail.com, which therefore sends; the alerts
+    # land in the achraf.essabiri.ae@gmail.com inbox either way.
+    sender = (os.environ.get("ALERT_EMAIL_FROM") or "achraf.essabiri@gmail.com").strip()
+    recipient = (os.environ.get("ALERT_EMAIL_TO") or "achraf.essabiri.ae@gmail.com").strip()
     return {"password": password, "from": sender, "to": recipient}
 
 
