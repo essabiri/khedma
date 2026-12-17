@@ -27,6 +27,9 @@ exclude-newer = "2 days"
 # files overwrite the newer ones and `fastmcp.server` fails to import. `mistralai[agents]` caps
 # `griffe<2` and `fastmcp` needs `griffelib`. `griffe` 2.x is a thin package over `griffelib`.
 override-dependencies = ["griffe>=2"]
+# mistralai-workflows 3.x imports LoggingHandler from opentelemetry.sdk._logs, removed in
+# opentelemetry-sdk 1.46; cap until the workflows SDK lifts it.
+constraint-dependencies = ["opentelemetry-sdk<1.46"]
 # A universal lock only guarantees a version is selectable per platform, not that a wheel exists
 # there: uv checks wheel availability only for the platform the lock is taken on. This repo locks on
 # macOS but deploys linux/x86_64 and linux/aarch64, so all three must be installable from one lock.
