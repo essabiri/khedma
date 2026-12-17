@@ -1,0 +1,68 @@
+name: khedma-job-alerts
+
+# Alerte emploi « khedma » — lundi & jeudi à 8h00 heure de Paris.
+#
+# GitHub Actions cron tourne en UTC : 8h00 Paris = 6h00 UTC en été (CEST),
+# 7h00 UTC en hiver (CET). On programme donc les deux heures et le script
+# lui-même ne s'exécute que s'il est 8h à Paris (gère le changement d'heure).
+# Le dédoublonnage empêche de toute façon tout doublon.
+
+on:
+  schedule:
+    - cron: "0 6 * * 1,4"
+    - cron: "0 7 * * 1,4"
+  workflow_dispatch: {} # lancement manuel possible depuis l'onglet Actions
+
+permissions:
+  contents: write # pour committer state/sent-urls.json (dédoublonnage)
+
+concurrency:
+  group: khedma-job-alerts
+  cancel-in-progress: false
+
+jobs:
+  alert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Vérifier qu'il est bien 8h00 à Paris
+        run: |
+          HOUR=$(TZ=Europe/Paris date +%H)
+          echo "Il est ${HOUR}h à Paris"
+          if [ "$HOUR" != "08" ]; then
+            echo "Pas 8h00 à Paris — fin (gestion du changement d'heure)."
+            exit 0
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installer les dépendances
+        run: pip install -r agent/requirements.txt
+
+      - name: Exécuter l'agent d'alertes
+        env:
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          ALERT_EMAIL_FROM: ${{ secrets.ALERT_EMAIL_FROM }}
+          ALERT_EMAIL_TO: ${{ secrets.ALERT_EMAIL_TO }}
+          WHATSAPP_API_KEY: ${{ secrets.WHATSAPP_API_KEY }}
+          WHATSAPP_PHONE: ${{ secrets.WHATSAPP_PHONE }}
+        run: python agent/job_alerts_agent.py
+
+      - name: Sauvegarder l'état (offres déjà envoyées)
+        run: |
+          git config user.name "khedma-agent"
+          git config user.email "actions@github.com"
+          git add state/sent-urls.json
+          if git diff --cached --quiet; then
+            echo "Aucun changement d'état."
+          else
+            git commit -m "chore(state): offres déjà notifiées $(TZ=Europe/Paris date '+%Y-%m-%d %H:%M')"
+            git push
+          fi
